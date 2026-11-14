@@ -77,7 +77,7 @@ function WeatherWidget() {
       .then((data) => {
         if (data.current) setWeather(data.current)
       })
-      .catch(() => {})
+      .catch(() => { })
 
     return () => clearInterval(timer)
   }, [])
@@ -113,7 +113,8 @@ function WeatherWidget() {
           </div>
         </div>
       )}
-      <p className="text-xs text-slate-400 mt-1">📍 Long An, Việt Nam</p>
+      <p className="text-xs text-slate-400 mt-1">🔴 MST: 1101806214</p>
+      <p className="text-xs text-slate-400 mt-1">📍 Thửa đất số 771, tờ bản đồ số 60, Quốc lộ 1A, ấp Nhị Thành 1, xã Thủ Thừa, tỉnh Tây Ninh</p>
     </div>
   )
 }
@@ -129,9 +130,8 @@ function BackgroundSlideshow({ active }: { active: number }) {
       {SLIDES.map((s, i) => (
         <div
           key={s.src}
-          className={`bg-slide absolute inset-0 transition-opacity duration-[1400ms] ease-in-out ${
-            i === active ? 'opacity-100' : 'opacity-0'
-          }`}
+          className={`bg-slide absolute inset-0 transition-opacity duration-[1400ms] ease-in-out ${i === active ? 'opacity-100' : 'opacity-0'
+            }`}
         >
           {/* Dùng thẻ <img> thường (không qua next/image) để tránh lỗi tối ưu ảnh / cấu hình */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -187,7 +187,7 @@ export default function LoginPage() {
         setSignInUsername(saved)
         setRemember(true)
       }
-    } catch {}
+    } catch { }
   }, [])
 
   // Hiệu ứng 3D: cập nhật biến CSS --mx / --my theo vị trí chuột
@@ -226,7 +226,7 @@ export default function LoginPage() {
         try {
           if (remember) localStorage.setItem('rememberedUsername', signInUsername)
           else localStorage.removeItem('rememberedUsername')
-        } catch {}
+        } catch { }
         localStorage.setItem('user', JSON.stringify(account))
         window.location.href = '/dashboard'
         return // giữ trạng thái loading trong lúc chuyển trang
@@ -287,7 +287,7 @@ export default function LoginPage() {
           <div className="hero-text">
             <h2 className="text-2xl md:text-4xl lg:text-5xl font-bold tracking-tight leading-tight">
               Công Ty Cổ Phần Nước
-              <br className="hidden md:block" /> BIWASE Long An
+              <br className="hidden md:block" /> BIWASE LONG AN
             </h2>
             <p className="mt-3 text-base md:text-xl font-light italic text-sky-50/95">
               Chất lượng tạo nên niềm tin
@@ -308,9 +308,8 @@ export default function LoginPage() {
                   aria-selected={i === bgIndex}
                   aria-label={s.title}
                   onClick={() => setBgIndex(i)}
-                  className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
-                    i === bgIndex ? 'w-8 bg-white' : 'w-2.5 bg-white/50 hover:bg-white/80'
-                  }`}
+                  className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${i === bgIndex ? 'w-8 bg-white' : 'w-2.5 bg-white/50 hover:bg-white/80'
+                    }`}
                 />
               ))}
             </div>
@@ -324,9 +323,8 @@ export default function LoginPage() {
               key={shakeKey}
               onSubmit={handleSignIn}
               noValidate
-              className={`login-card relative w-full rounded-3xl bg-white/85 backdrop-blur-xl border border-white/70 p-7 md:p-9 flex flex-col items-center ${
-                shakeKey > 0 && error ? 'shake' : ''
-              }`}
+              className={`login-card relative w-full rounded-3xl bg-white/85 backdrop-blur-xl border border-white/70 p-7 md:p-9 flex flex-col items-center ${shakeKey > 0 && error ? 'shake' : ''
+                }`}
             >
               {/* Logo nổi 3D */}
               <div className="logo-float -mt-16 md:-mt-20 mb-3">
