@@ -325,6 +325,72 @@ Shared shell via `components/sidebar.tsx`. All Supabase access via `lib/db.ts`.
   `lib/constants.ts` change.
 - Files: `app/warehouse/page.tsx` (+ this spec).
 
+## Feature: Group product table by Danh mục (accordion)
+- Changes ONLY the product table in `app/warehouse/page.tsx`. Tabs, search input,
+  header buttons, all four modals, permission gates, and history logging unchanged.
+- Grouping source: `filteredItems` (existing name/code search filter). Group by
+  `categoryName.trim()`; empty/whitespace category -> ordinary product rows rendered
+  after the groups, never expandable.
+- Category order: `localeCompare('vi')` ascending. `Tổng Số Lượng` = `sum(quantity)`
+  of the grouped (already filtered) products, right-aligned in the `Số lượng` column
+  with `toLocaleString()`. Accepted ceiling (same as inventory): mixed units are summed
+  as plain numbers, no unit on the parent row.
+- Parent row: chevron (`ChevronRight` closed / `ChevronDown` open) + category name in a
+  `<button>` spanning `Mã Hàng` + `Tên Hàng` + `ĐVT` (`colSpan={3}`), total in
+  `Số lượng`, then one empty `td` with `colSpan={canImport ? 5 : 3}`. Open row:
+  `bg-blue-100` + `border-l-4 border-l-blue-500`; closed row keeps the current row
+  look (`bg-white hover:bg-gray-50`).
+- Accordion: single-open `openCategory: string | null`; clicking the open category
+  closes it, clicking another closes the previous. Reset to `null` on warehouse tab
+  switch (also on the permission fallback switch). While `searchTerm.trim() !== ''`,
+  every group renders expanded and the category button is `disabled`, so searching
+  cannot silently change `openCategory`.
+- Child rows reuse today's row markup, extracted to a local `ProductRow` component:
+  `Mã Hàng, Tên Hàng, ĐVT, Số Lượng, Khối Lượng, Vị Trí, Có Hình Ảnh, Thao tác, Xóa`.
+  Grouped children get `bg-blue-50` + blue left border (no `STT` column added);
+  standalone (uncategorized) rows keep the current plain style. `Thao tác` / `Xóa`
+  keep the existing `canImport` gate and behavior.
+- Loading / empty rows keep the dynamic `colSpan={canImport ? 9 : 7}`; empty text
+  unchanged.
+- Files: `app/warehouse/page.tsx` (+ this spec, + plan). No `lib/db.ts`,
+  `lib/constants.ts`, `supabase/schema.sql`, inventory page, or history page change.
+
+## Feature: Out-of-stock rows highlighted red
+- Display-only, same rule as `docs/specs/inventory.md`. Product row with
+  `quantity === 0`: `bg-red-50 border-red-100 hover:bg-red-100` + `Số lượng` renders
+  `font-bold text-red-600` (red wins over the blue `nested` tint; blue left border kept).
+- Category parent row with `group.total === 0`: red tint, `border-l-red-500` (wins over
+  the open blue highlight), bold red total.
+- Exact zero only; `Thao tác` / `Xóa` buttons keep their current look and gates.
+- Accepted ceiling: while searching, `group.total` sums only the matching products, so a
+  category can render red/0 even though non-matching products inside still have stock.
+- Files: `app/warehouse/page.tsx` (+ this spec, + plan).
+
+## Feature: Admin-only "Số lượng" edit in "Sửa Sản Phẩm Tồn Kho"
+- `isAdmin = !!user?.isAdmin` read from the `localStorage` session (the same flag as
+  `canImport` / `canExport`). `user` is already loaded on mount, so no new storage read.
+- Non-admin: unchanged — input `disabled` + `bg-gray-100 cursor-not-allowed`, label
+  `Số lượng (không thể sửa)`, amber banner shown, save keeps `editingProduct.quantity`
+  and no quantity diff is logged.
+- Admin: input enabled, label `Số lượng *`, amber banner hidden. Reuses the existing
+  `sanitizeQuantity` helper (raw string state like the other quantity inputs,
+  `inputMode="decimal"`, accepts `,`, max 2 decimals); `editFormData.quantity` holds that
+  raw string (`''` initially, `String(product.quantity)` in `handleEdit`).
+- Validation (`validateEditForm`, admin only): `''` / non-numeric / negative ->
+  inline red `Vui lòng nhập số lượng hợp lệ (0 hoặc lớn hơn)` in the existing red-alert
+  pattern, blocking save before any DB call; clears on change. `0` and decimals are
+  valid, so an admin can set a product out of stock.
+- Save: `updateProduct({ ..., quantity: isAdmin ? Number(editFormData.quantity) :
+  editingProduct.quantity })`. The history row (`action: 'Tồn kho'`) stores the saved
+  quantity and `details` gains `Số lượng: {old} → {new}` when it changed. No confirm
+  dialog.
+- Accepted ceiling: `isAdmin` is client-side session data — a user who edits
+  `localStorage` can flip it, same as the app's existing client-side auth. An absolute
+  override can also overwrite a concurrent export by another user; that is the point of
+  an admin override.
+- Files: `app/warehouse/page.tsx` (+ this spec, + plan). No `lib/db.ts`,
+  `lib/constants.ts`, schema, or inventory-page change.
+
 ## Validation Rules
 - Empty = `''`, `null`, `undefined`, or whitespace-only for strings.
 - `quantity` / `weight`: empty string counts as missing; `0` is treated as missing
@@ -433,3 +499,38 @@ Shared shell via `components/sidebar.tsx`. All Supabase access via `lib/db.ts`.
 47. Xóa sản phẩm có 2 ảnh -> confirm -> cả hai file bị xóa khỏi bucket, history row vẫn
     được ghi; sản phẩm không có ảnh -> xóa bình thường, không lỗi.
 48. `npm run build` passes.
+
+## Manual Test Checklist (grouped product table)
+49. Warehouse with products in several categories: parent rows are unique category
+    names sorted A→Z; each `Tổng Số Lượng` equals the sum of its products' quantities
+    and is aligned under the `Số lượng` column.
+50. Click a category -> child rows appear with all 9 columns (`canImport` user) and
+    `Sửa` / `Xóa` still work inside a child row; click again -> closes.
+51. Click category A then B -> A closes, B opens (accordion).
+52. Type a product name/code -> only matching categories remain and are expanded;
+    clear search -> back to accordion with the previously open category.
+53. Product with an empty category (`Nhập Liệu` with `Có danh mục` unticked) -> appears
+    as a normal row after the groups, no chevron.
+54. User without `nhap-lieu`: parent rows and child rows render without `Thao tác` /
+    `Xóa`, and the loading / empty row still spans the full width.
+55. `npm run build` passes.
+
+## Manual Test Checklist (out-of-stock highlight)
+56. Product with `quantity = 0` -> row is red-tinted with a bold red quantity, including
+    its `Sửa` / `Xóa` cells; a `0.5` product stays normal.
+57. Zero product inside a category -> red row keeps the blue left border; the category
+    row is red when its total is 0, even while collapsed (red beats the open blue).
+58. Search, expand/collapse, edit / delete, and the modals behave as before.
+59. `npm run build` passes.
+
+## Manual Test Checklist (admin-only quantity edit)
+60. Admin opens `Sửa` -> `Số lượng` is enabled, label `Số lượng *`, no amber banner.
+    Type `0.5` -> `Cập Nhật` succeeds, table shows `0.5`, history detail reads
+    `Số lượng: {old} → 0.5`.
+61. Admin clears the field -> `Cập Nhật` blocked with red
+    `Vui lòng nhập số lượng hợp lệ (0 hoặc lớn hơn)`; retype -> red clears.
+62. Admin sets `0` -> saves; the row turns red (out-of-stock highlight).
+63. Non-admin with `nhap-lieu` opens `Sửa` -> field disabled/grey, label
+    `Số lượng (không thể sửa)`, amber banner visible; save leaves quantity unchanged and
+    history has no `Số lượng:` diff.
+64. `npm run build` passes.

@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Sidebar } from '@/components/sidebar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Package, Plus, Edit2, Trash2, Search, X, Save, Warehouse, Factory, ShoppingBag, Building, Upload, LogIn, LogOut, FlaskConical, RefreshCw } from 'lucide-react'
+import { Package, Plus, Edit2, Trash2, Search, X, Save, Warehouse, Factory, ShoppingBag, Building, Upload, LogIn, LogOut, FlaskConical, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react'
 import { type Product, canAccessWarehouse } from '@/lib/constants'
 import { getProductsByWarehouse, createProduct, updateProduct, deleteProduct, addHistoryEntry, uploadImage, deleteImage, findProductByCodeInWarehouse, normalizeProductCode, findProductByNameInWarehouse } from '@/lib/db'
 
@@ -30,6 +30,8 @@ export default function WarehousePage() {
   const [user, setUser] = useState<any>(null)
   const [selectedWarehouse, setSelectedWarehouse] = useState('kho-vat-tu')
   const [searchTerm, setSearchTerm] = useState('')
+  // Danh mục đang mở (accordion: chỉ mở 1 danh mục)
+  const [openCategory, setOpenCategory] = useState<string | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -217,7 +219,7 @@ export default function WarehousePage() {
   // ------------------------------------------
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [editFormData, setEditFormData] = useState({
-    code: '', name: '', categoryName: '', unit: '', quantity: 0, weight: 0, weightUnit: 'kg', location: '', locationImage: '', productImage: '', importDate: ''
+    code: '', name: '', categoryName: '', unit: '', quantity: '', weight: 0, weightUnit: 'kg', location: '', locationImage: '', productImage: '', importDate: ''
   })
   const [editProductImageFile, setEditProductImageFile] = useState<File | null>(null)
   const [editLocationImageFile, setEditLocationImageFile] = useState<File | null>(null)
@@ -226,7 +228,7 @@ export default function WarehousePage() {
   // Lỗi đỏ cho 7 trường bắt buộc trong form Sửa tồn kho
   // (hiện sau khi bấm Cập Nhật, tự xóa từng ô khi user sửa lại)
   const [editFormErrors, setEditFormErrors] = useState<{
-    code?: string; name?: string; categoryName?: string; unit?: string
+    code?: string; name?: string; categoryName?: string; unit?: string; quantity?: string
     weight?: string; weightUnit?: string; location?: string; importDate?: string
   }>({})
 
@@ -274,6 +276,8 @@ export default function WarehousePage() {
     if (!String(editFormData.name || '').trim()) errors.name = 'Vui lòng nhập tên hàng'
     if (editHasCategory && !String(editFormData.categoryName || '').trim()) errors.categoryName = 'Vui lòng nhập danh mục'
     if (!String(editFormData.unit || '').trim()) errors.unit = 'Vui lòng nhập đơn vị tính'
+    // Chỉ admin được sửa số lượng: bắt buộc, cho phép 0, tối đa 2 chữ số thập phân
+    if (isAdmin && (editFormData.quantity === '' || !(Number(editFormData.quantity) >= 0))) errors.quantity = 'Vui lòng nhập số lượng hợp lệ (0 hoặc lớn hơn)'
     if (!editWeightUnknown) {
       if (!editFormData.weight || Number(editFormData.weight) <= 0) errors.weight = 'Vui lòng nhập khối lượng lớn hơn 0'
       if (!String(editFormData.weightUnit || '').trim()) errors.weightUnit = 'Vui lòng nhập đơn vị khối lượng'
@@ -377,6 +381,7 @@ export default function WarehousePage() {
     if (!canAccessWarehouse(user, selectedWarehouse)) {
       const firstAccessible = WAREHOUSES.find(w => canAccessWarehouse(user, w.id))?.id || ''
       setSelectedWarehouse(firstAccessible)
+      setOpenCategory(null)
     }
   }, [user])
 
@@ -390,6 +395,22 @@ export default function WarehousePage() {
       item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.code.toLowerCase().includes(searchTerm.toLowerCase())
   )
+
+  // Sản phẩm có danh mục -> gom nhóm; không có danh mục -> hiển thị thành dòng riêng
+  const groupMap = new Map<string, { name: string; total: number; items: Product[] }>()
+  const standalone: Product[] = []
+  for (const p of filteredItems) {
+    const name = (p.categoryName || '').trim()
+    if (!name) { standalone.push(p); continue }
+    const group = groupMap.get(name) || { name, total: 0, items: [] }
+    group.total += p.quantity
+    group.items.push(p)
+    groupMap.set(name, group)
+  }
+  const groups = Array.from(groupMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+
+  const isGroupOpen = (name: string) => searchTerm.trim() !== '' || openCategory === name // đang tìm kiếm -> mở hết
+  const toggleGroup = (name: string) => setOpenCategory((prev) => (prev === name ? null : name))
 
   const currentWarehouse = WAREHOUSES.find(w => w.id === selectedWarehouse)
   // Chỉ hiện tab của các kho user được phép truy cập (admin = tất cả)
@@ -542,7 +563,7 @@ export default function WarehousePage() {
       name: product.name,
       categoryName: product.categoryName,
       unit: product.unit,
-      quantity: product.quantity,
+      quantity: String(product.quantity),
       weight: unknown ? 0 : product.weight,
       weightUnit: unknown ? 'Chưa rõ' : (product.weightUnit || 'kg'),
       location: product.location,
@@ -610,6 +631,7 @@ export default function WarehousePage() {
     const changes: string[] = []
     const old = products.find(p => p.id === editingProduct.id)
     if (old) {
+      if (isAdmin && Number(editFormData.quantity) !== old.quantity) changes.push(`Số lượng: ${old.quantity} → ${Number(editFormData.quantity)}`)
       if (old.weight !== editFormData.weight || (old.weightUnit || 'kg') !== editFormData.weightUnit) changes.push(`Khối lượng: ${old.weight} - ${old.weightUnit || 'kg'} → ${editFormData.weight} - ${editFormData.weightUnit}`)
       if (old.name !== editFormData.name) changes.push(`Tên: ${old.name} → ${editFormData.name}`)
       if (old.categoryName !== editFormData.categoryName) changes.push(`Danh mục: ${old.categoryName || '(trống)'} → ${editFormData.categoryName || '(trống)'}`)
@@ -618,12 +640,13 @@ export default function WarehousePage() {
       if ((old.productImage || '') !== productImageUrl) changes.push('Ảnh sản phẩm: đã cập nhật')
     }
 
-    // Cập nhật DB (giữ nguyên quantity)
+    // Cập nhật DB (chỉ admin được đổi số lượng)
+    const savedQuantity = isAdmin ? Number(editFormData.quantity) : editingProduct.quantity
     const ok = await updateProduct(editingProduct.id, {
       ...editFormData,
       productImage: productImageUrl,
       locationImage: locationImageUrl,
-      quantity: editingProduct.quantity, // Giữ nguyên số lượng
+      quantity: savedQuantity,
     })
 
     if (!ok) {
@@ -648,7 +671,7 @@ export default function WarehousePage() {
       productName: editFormData.name,
       userName: user?.name || user?.username || '',
       action: 'Tồn kho',
-      quantity: editFormData.quantity,
+      quantity: savedQuantity,
       details: changes.length > 0 ? changes.join(', ') : 'Không có thay đổi',
     })
 
@@ -799,6 +822,8 @@ export default function WarehousePage() {
 
   const canImport = user?.isAdmin || (Array.isArray(user?.chucNang) ? user.chucNang : []).includes('nhap-lieu')
   const canExport = user?.isAdmin || (Array.isArray(user?.chucNang) ? user.chucNang : []).includes('xuat-kho')
+  // Chỉ admin được sửa số lượng tồn kho (lấy từ session localStorage)
+  const isAdmin = !!user?.isAdmin
 
   return (
     <div className="flex">
@@ -824,7 +849,7 @@ export default function WarehousePage() {
               return (
                 <button
                   key={warehouse.id}
-                  onClick={() => setSelectedWarehouse(warehouse.id)}
+                  onClick={() => { setSelectedWarehouse(warehouse.id); setOpenCategory(null) }}
                   className={`p-4 rounded-xl border-2 transition-all flex items-center gap-3 ${colorClasses[warehouse.color as keyof typeof colorClasses]}`}
                 >
                   <Icon className="w-8 h-8" />
@@ -921,44 +946,38 @@ export default function WarehousePage() {
                           </td>
                         </tr>
                       ) : (
-                        filteredItems.map((item) => (
-                          <tr key={item.id} className="border-b hover:bg-gray-50">
-                            <td className="py-3 px-4">
-                              <span className="font-mono font-medium text-blue-600">{item.code}</span>
-                            </td>
-                            <td className="py-3 px-4">
-                              <p className="font-medium text-gray-800">{item.name}</p>
-                            </td>
-                            <td className="py-3 px-4 text-gray-600">{item.unit}</td>
-                            <td className="py-3 px-4 text-right font-medium text-gray-800">
-                              {item.quantity.toLocaleString()}
-                            </td>
-                            <td className="py-3 px-4 text-right text-gray-600">
-                              {item.weight} - {item.weightUnit || 'kg'}
-                            </td>
-                            <td className="py-3 px-4">
-                              <div className="flex items-center gap-2">
-                                <span className="text-gray-600">{item.location}</span>
-                                {item.locationImage && (
-                                  <img src={item.locationImage} alt="Vị trí" className="w-8 h-8 object-cover rounded" />
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 text-center">
-                              <Checkbox checked={!!item.productImage} disabled />
-                            </td>
-                            {canImport && (
-                              <td className="py-3 px-4 text-center">
-                                <Button variant="ghost" size="sm" onClick={() => handleEdit(item)} className="h-8 w-8 p-0 hover:bg-blue-100 text-blue-600" title="Sửa"><Edit2 className="h-4 w-4" /></Button>
-                              </td>
-                            )}
-                            {canImport && (
-                              <td className="py-3 px-4 text-center">
-                                <Button variant="ghost" size="sm" onClick={() => handleDeleteProduct(item)} className="h-8 w-8 p-0 hover:bg-red-100 text-red-600" title="Xóa"><Trash2 className="h-4 w-4" /></Button>
-                              </td>
-                            )}
-                          </tr>
-                        ))
+                        <>
+                          {/* Danh mục: tên + tổng số lượng; bấm để mở/đóng các sản phẩm bên trong */}
+                          {groups.map((group) => (
+                            <Fragment key={group.name}>
+                              <tr className={`border-b ${group.total === 0 ? 'bg-red-50 hover:bg-red-100' : isGroupOpen(group.name) ? 'bg-blue-100 hover:bg-blue-100' : 'bg-white hover:bg-gray-50'}`}>
+                                <td colSpan={3} className={`py-3 px-4 border-l-4 ${group.total === 0 ? 'border-l-red-500' : isGroupOpen(group.name) ? 'border-l-blue-500' : 'border-l-transparent'}`}>
+                                  <button
+                                    onClick={() => toggleGroup(group.name)}
+                                    disabled={searchTerm.trim() !== ''}
+                                    aria-expanded={isGroupOpen(group.name)}
+                                    className="flex items-center gap-2 font-semibold text-gray-800 hover:text-blue-600 disabled:cursor-default"
+                                    title={isGroupOpen(group.name) ? 'Thu gọn' : 'Mở rộng'}
+                                  >
+                                    {isGroupOpen(group.name) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                                    {group.name}
+                                  </button>
+                                </td>
+                                <td className={`py-3 px-4 text-right ${group.total === 0 ? 'font-bold text-red-600' : 'font-semibold text-gray-800'}`}>{group.total.toLocaleString()}</td>
+                                <td colSpan={canImport ? 5 : 3} />
+                              </tr>
+                              {isGroupOpen(group.name) &&
+                                group.items.map((item) => (
+                                  <ProductRow key={item.id} item={item} canImport={canImport} onEdit={handleEdit} onDelete={handleDeleteProduct} nested />
+                                ))}
+                            </Fragment>
+                          ))}
+
+                          {/* Sản phẩm không có danh mục */}
+                          {standalone.map((item) => (
+                            <ProductRow key={item.id} item={item} canImport={canImport} onEdit={handleEdit} onDelete={handleDeleteProduct} />
+                          ))}
+                        </>
                       )}
                     </tbody>
                   </table>
@@ -1205,9 +1224,11 @@ export default function WarehousePage() {
                   <h2 className="text-xl font-bold text-gray-800">Sửa Sản Phẩm Tồn Kho</h2>
                   <button onClick={() => setIsEditModalOpen(false)} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-500" /></button>
                 </div>
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 text-sm text-amber-700">
-                  ⚠️ Lưu ý: Số lượng tồn kho KHÔNG được phép thay đổi tại đây.
-                </div>
+                {!isAdmin && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 text-sm text-amber-700">
+                    ⚠️ Lưu ý: Số lượng tồn kho KHÔNG được phép thay đổi tại đây.
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1">
@@ -1223,7 +1244,21 @@ export default function WarehousePage() {
                   <div><label className="block text-sm font-medium text-gray-700 mb-1">Mã hàng *</label><Input value={editFormData.code} onChange={(e) => { setEditFormData({ ...editFormData, code: e.target.value }); clearEditFieldError('code') }} className={`border-2 ${editDuplicateCode || editFormErrors.code ? 'border-red-500 bg-red-50' : ''}`} />{editCheckingCode && !editDuplicateCode && !editFormErrors.code && (<p className="text-gray-500 text-xs mt-1">Đang kiểm tra...</p>)}{editDuplicateCode && (<p className="text-red-600 text-xs mt-1 font-medium">⚠️ Mã hàng này đã tồn tại trong kho này. Vui lòng kiểm tra lại</p>)}{editFormErrors.code && (<p className="text-red-600 text-xs mt-1 font-medium">⚠️ {editFormErrors.code}</p>)}</div>
                   <div><label className="block text-sm font-medium text-gray-700 mb-1">Tên hàng *</label><Input value={editFormData.name} onChange={(e) => { setEditFormData({ ...editFormData, name: e.target.value }); clearEditFieldError('name') }} className={`border-2 ${editDuplicateName || editFormErrors.name ? 'border-red-500 bg-red-50' : ''}`} />{editCheckingName && !editDuplicateName && !editFormErrors.name && (<p className="text-gray-500 text-xs mt-1">Đang kiểm tra...</p>)}{editDuplicateName && (<p className="text-red-600 text-xs mt-1 font-medium">⚠️ Tên hàng này đã tồn tại trong kho này. Vui lòng kiểm tra lại</p>)}{editFormErrors.name && (<p className="text-red-600 text-xs mt-1 font-medium">⚠️ {editFormErrors.name}</p>)}</div>
                   <div><label className="block text-sm font-medium text-gray-700 mb-1">Đơn vị tính *</label><Input value={editFormData.unit} onChange={(e) => { setEditFormData({ ...editFormData, unit: e.target.value }); clearEditFieldError('unit') }} className={`border-2 ${editFormErrors.unit ? 'border-red-500 bg-red-50' : ''}`} />{editFormErrors.unit && (<p className="text-red-600 text-xs mt-1 font-medium">⚠️ {editFormErrors.unit}</p>)}</div>
-                  <div><label className="block text-sm font-medium text-gray-700 mb-1">Số lượng (không thể sửa)</label><Input type="number" value={editFormData.quantity} className="border-2 bg-gray-100 cursor-not-allowed" disabled /></div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Số lượng {isAdmin ? '*' : '(không thể sửa)'}</label>
+                    <Input
+                      type="text"
+                      inputMode="decimal"
+                      value={editFormData.quantity}
+                      onChange={(e) => {
+                        setEditFormData({ ...editFormData, quantity: sanitizeQuantity(e.target.value) })
+                        clearEditFieldError('quantity')
+                      }}
+                      disabled={!isAdmin}
+                      className={`border-2 ${editFormErrors.quantity ? 'border-red-500 bg-red-50' : ''} ${!isAdmin ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                    />
+                    {editFormErrors.quantity && (<p className="text-red-600 text-xs mt-1 font-medium">⚠️ {editFormErrors.quantity}</p>)}
+                  </div>
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-sm font-medium text-gray-700">Khối lượng *</label>
@@ -1483,5 +1518,54 @@ export default function WarehousePage() {
         </div>
       </div>
     </div>
+  )
+}
+
+// Dòng sản phẩm dùng chung cho nhóm danh mục và sản phẩm không có danh mục
+function ProductRow({ item, canImport, onEdit, onDelete, nested = false }: {
+  item: Product
+  canImport: boolean
+  onEdit: (p: Product) => void
+  onDelete: (p: Product) => void
+  nested?: boolean
+}) {
+  const outOfStock = item.quantity === 0
+  return (
+    <tr className={`border-b ${outOfStock ? 'bg-red-50 border-red-100 hover:bg-red-100' : nested ? 'bg-blue-50 border-blue-100 hover:bg-blue-100/70' : 'hover:bg-gray-50'}`}>
+      <td className={`py-3 px-4 ${nested ? 'border-l-4 border-l-blue-500' : ''}`}>
+        <span className="font-mono font-medium text-blue-600">{item.code}</span>
+      </td>
+      <td className="py-3 px-4">
+        <p className="font-medium text-gray-800">{item.name}</p>
+      </td>
+      <td className="py-3 px-4 text-gray-600">{item.unit}</td>
+      <td className={`py-3 px-4 text-right ${outOfStock ? 'font-bold text-red-600' : 'font-medium text-gray-800'}`}>
+        {item.quantity.toLocaleString()}
+      </td>
+      <td className="py-3 px-4 text-right text-gray-600">
+        {item.weight} - {item.weightUnit || 'kg'}
+      </td>
+      <td className="py-3 px-4">
+        <div className="flex items-center gap-2">
+          <span className="text-gray-600">{item.location}</span>
+          {item.locationImage && (
+            <img src={item.locationImage} alt="Vị trí" className="w-8 h-8 object-cover rounded" />
+          )}
+        </div>
+      </td>
+      <td className="py-3 px-4 text-center">
+        <Checkbox checked={!!item.productImage} disabled />
+      </td>
+      {canImport && (
+        <td className="py-3 px-4 text-center">
+          <Button variant="ghost" size="sm" onClick={() => onEdit(item)} className="h-8 w-8 p-0 hover:bg-blue-100 text-blue-600" title="Sửa"><Edit2 className="h-4 w-4" /></Button>
+        </td>
+      )}
+      {canImport && (
+        <td className="py-3 px-4 text-center">
+          <Button variant="ghost" size="sm" onClick={() => onDelete(item)} className="h-8 w-8 p-0 hover:bg-red-100 text-red-600" title="Xóa"><Trash2 className="h-4 w-4" /></Button>
+        </td>
+      )}
+    </tr>
   )
 }

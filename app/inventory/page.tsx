@@ -147,8 +147,8 @@ export default function InventoryPage() {
                         {/* Danh mục: tên + tổng số lượng; bấm để mở/đóng các sản phẩm bên trong */}
                         {groups.map((group, index) => (
                           <Fragment key={group.name}>
-                            <tr className={`border-b ${isOpen(group.name) ? 'bg-blue-100 hover:bg-blue-100' : 'bg-white hover:bg-gray-50'}`}>
-                              <td className={`py-3 px-4 text-center text-gray-600 border-l-4 ${isOpen(group.name) ? 'border-l-blue-500' : 'border-l-transparent'}`}>{index + 1}</td>
+                            <tr className={`border-b ${group.total === 0 ? 'bg-red-50 hover:bg-red-100' : isOpen(group.name) ? 'bg-blue-100 hover:bg-blue-100' : 'bg-white hover:bg-gray-50'}`}>
+                              <td className={`py-3 px-4 text-center text-gray-600 border-l-4 ${group.total === 0 ? 'border-l-red-500' : isOpen(group.name) ? 'border-l-blue-500' : 'border-l-transparent'}`}>{index + 1}</td>
                               <td colSpan={2} className="py-3 px-4">
                                 <button
                                   onClick={() => toggle(group.name)}
@@ -159,7 +159,7 @@ export default function InventoryPage() {
                                   {group.name}
                                 </button>
                               </td>
-                              <td className="py-3 px-4 text-right font-semibold text-gray-800">{group.total.toLocaleString()}</td>
+                              <td className={`py-3 px-4 text-right ${group.total === 0 ? 'font-bold text-red-600' : 'font-semibold text-gray-800'}`}>{group.total.toLocaleString()}</td>
                               <td colSpan={2} />
                             </tr>
                             {isOpen(group.name) &&
@@ -192,12 +192,13 @@ export default function InventoryPage() {
 }
 
 function ProductRow({ item, index, nested = false, onView }: { item: Product; index: number; nested?: boolean; onView: (p: Product) => void }) {
+  const outOfStock = item.quantity === 0
   return (
-    <tr className={`border-b ${nested ? 'bg-blue-50 border-blue-100 hover:bg-blue-100/70' : 'hover:bg-gray-50'}`}>
+    <tr className={`border-b ${outOfStock ? 'bg-red-50 border-red-100 hover:bg-red-100' : nested ? 'bg-blue-50 border-blue-100 hover:bg-blue-100/70' : 'hover:bg-gray-50'}`}>
       <td className={`py-3 px-4 text-center text-gray-600 ${nested ? 'border-l-4 border-l-blue-500' : ''}`}>{index}</td>
       <td className={`py-3 font-mono font-medium text-blue-600 ${nested ? 'pl-10 pr-4' : 'px-4'}`}>{item.code}</td>
       <td className="py-3 px-4 font-medium text-gray-800">{item.name}</td>
-      <td className="py-3 px-4 text-right font-medium text-gray-800">{item.quantity.toLocaleString()} {item.unit}</td>
+      <td className={`py-3 px-4 text-right ${outOfStock ? 'font-bold text-red-600' : 'font-medium text-gray-800'}`}>{item.quantity.toLocaleString()} {item.unit}</td>
       <td className="py-3 px-4 text-center"><Checkbox checked={!!item.productImage} disabled /></td>
       <td className="py-3 px-4 text-center">
         <Button variant="ghost" size="sm" onClick={() => onView(item)} className="hover:bg-blue-100 text-blue-600">

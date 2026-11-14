@@ -154,3 +154,26 @@ Shared shell via `components/sidebar.tsx`. All Supabase access via `lib/db.ts`.
 26. Close the detail modal while the lightbox is open -> next `Xem` on any product shows
     no leftover overlay.
 27. `npm run build` passes.
+
+## Feature: Out-of-stock rows highlighted red
+- Display-only. A product row with `quantity === 0` (exact zero) gets
+  `bg-red-50 border-red-100 hover:bg-red-100` and its `Số lượng` value renders
+  `font-bold text-red-600`. Red wins over the blue `nested` tint; grouped zero rows keep
+  their blue left border.
+- Category parent row with `group.total === 0` gets the same red tint,
+  `border-l-red-500` (wins over the open blue highlight) and a bold red total, so an
+  out-of-stock collapsed category is visible.
+- Not changed: `0.01` and above stay normal (export/addmore guards prevent negative
+  stock); search, tabs, modals, detail modal, and grouping behavior unchanged.
+- Accepted ceiling: while searching, `group.total` sums only the matching products, so a
+  category can render red/0 even though non-matching products inside still have stock.
+- Files: `app/inventory/page.tsx` (+ this spec, + plan). No `lib/db.ts`,
+  `lib/constants.ts`, schema, or warehouse-page requirement beyond the same rule.
+
+### Manual Test Checklist (out-of-stock highlight)
+28. Warehouse with a `quantity = 0` product -> its row is red-tinted with a bold red
+    quantity; a `0.5` product stays normal.
+29. Zero product inside a category -> row is red (not blue) and keeps the blue left
+    border; the category row is red too when the group total is 0.
+30. Search, expand/collapse, and the `Xem` modal behave as before.
+31. `npm run build` passes.

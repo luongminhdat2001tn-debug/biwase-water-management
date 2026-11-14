@@ -544,3 +544,85 @@ No test framework in repo: verification = `npm run build` + manual checklist in 
   the print page, or seed data.
 - No new helper, dependency, or formatting change; display keeps `toLocaleString()`.
 - Input sanitation matches today's `Khối lượng` behavior (a second dot is ignored).
+
+## Plan: Group product table by Danh mục (English)
+
+Goal: spec `docs/specs/warehouse.md` section "Group product table by Danh mục
+(accordion)". Ports the shipped grouping code from `app/inventory/page.tsx`
+(`groupMap` / `standalone` / `openCategory` / auto-expand while searching) into the
+warehouse table, which keeps its 9 product columns and edit/delete actions.
+Files: `app/warehouse/page.tsx` only (+ docs).
+
+- [x] **Step 1:** Import `Fragment` from `react` and `ChevronDown` / `ChevronRight`
+      from `lucide-react`; add `openCategory: string | null` state next to
+      `searchTerm`; reset it to `null` in the warehouse tab `onClick`.
+- [x] **Step 2:** After `filteredItems`, build `groupMap` + `standalone` (trim
+      `categoryName`, empty -> standalone) and `groups` sorted with
+      `localeCompare('vi')`; add `isOpen(name)` (`searchTerm.trim() !== '' ||
+      openCategory === name`) and `toggle(name)`. Reuse the existing `filteredItems`
+      predicate — no change to search semantics.
+- [x] **Step 3:** Extract the current `<tr>` product row (9 columns, `Sửa` / `Xóa`
+      buttons, `canImport` gate) into a local `ProductRow` function component
+      (`{ item, canImport, onEdit, onDelete, nested }`), reusing
+      `handleEdit` / `handleDeleteProduct`. No behavior change.
+- [x] **Step 4:** Replace the flat `filteredItems.map` body with: category rows
+      (`<Fragment>` per group: name `td colSpan={3}` + chevron button, total in
+      `Số lượng`, spacer `td colSpan={canImport ? 5 : 3}`), expanded
+      `<ProductRow nested />` children, then `<ProductRow />` for `standalone`.
+      Keep `loading` / empty rows with `colSpan={canImport ? 9 : 7}`.
+- [x] **Step 5:** Verify: `npm run build` (no test framework in repo) + manual
+      checklist 49-55 in `docs/specs/warehouse.md`. Build passes; the visual checklist
+      needs a running app + Supabase data (not run here).
+- [x] **Step 6:** Confirm no behavior changed beyond the spec; if it did, update the
+      spec before finishing (search-click guard + fallback reset added to the spec).
+
+### Review fix pass (post-review)
+- [x] While searching, the category button is `disabled` — a click used to change
+      `openCategory` invisibly, so clearing the search opened a different category.
+- [x] `aria-expanded` on the category button; `openCategory` also reset when the
+      permission fallback switches warehouse.
+
+## Plan: Out-of-stock rows highlighted red (English)
+
+Goal: spec `docs/specs/warehouse.md` section "Out-of-stock rows highlighted red"
+(and the matching section in `docs/specs/inventory.md`). Display only; reuse the
+existing `ProductRow` components and class-string ternaries, no helper or constant.
+Files: `app/warehouse/page.tsx`, `app/inventory/page.tsx` (+ docs, + inventory plan).
+
+- [x] **Step 1:** In each page's `ProductRow`, add
+      `const outOfStock = item.quantity === 0`; row class becomes
+      `${outOfStock ? 'bg-red-50 border-red-100 hover:bg-red-100' : nested ? <blue> : <plain>}`
+      and the `Số lượng` cell uses `font-bold text-red-600` when out of stock.
+- [x] **Step 2:** Category parent row (both pages): `group.total === 0` ->
+      `bg-red-50 hover:bg-red-100`, `border-l-red-500`, total `font-bold text-red-600`.
+      Red takes precedence over the open blue classes in the same ternary chain.
+- [x] **Step 3:** Leave nested blue left border, edit/delete gates, search, tabs, and
+      modals untouched.
+- [x] **Step 4:** Verify: `npm run build` + manual checklist 56-59 in
+      `docs/specs/warehouse.md` (28-31 in the inventory spec). `npm run build` passes
+      locally; the visual checklist needs a running app, so 56-59 were not run.
+
+## Plan: Admin-only "Số lượng" edit in "Sửa Sản Phẩm Tồn Kho" (English)
+
+Goal: spec `docs/specs/warehouse.md` section "Admin-only \"Số lượng\" edit in
+\"Sửa Sản Phẩm Tồn Kho\"". Reuses `sanitizeQuantity`, `editFormErrors`,
+`clearEditFieldError`, and the existing `Tồn kho` history entry. No new component,
+state object, or DB helper. Files: `app/warehouse/page.tsx` (+ docs).
+
+- [x] **Step 1:** Add `const isAdmin = !!user?.isAdmin` next to `canImport` /
+      `canExport`; `editFormData.quantity` becomes a raw string (`''` initial,
+      `String(product.quantity)` in `handleEdit`) and gains `quantity?: string` in the
+      `editFormErrors` type.
+- [x] **Step 2:** `validateEditForm`: when `isAdmin`, reject `''` / non-numeric /
+      negative with `Vui lòng nhập số lượng hợp lệ (0 hoặc lớn hơn)`.
+- [x] **Step 3:** Quantity field: `type="text"`, `inputMode="decimal"`,
+      `sanitizeQuantity` on change (raw string, no Number()), `clearEditFieldError('quantity')`,
+      `disabled={!isAdmin}` + grey class, label `Số lượng *` for admin /
+      `Số lượng (không thể sửa)` otherwise, inline red message. Amber banner renders
+      only when `!isAdmin`.
+- [x] **Step 4:** `handleSaveEdit`: `savedQuantity = isAdmin ? Number(...) :
+      editingProduct.quantity`; pass it to `updateProduct` and to the history entry;
+      add `Số lượng: {old} → {new}` to `changes[]` when the admin changed it.
+- [x] **Step 5:** Verify: `npx tsc --noEmit` + `npm run build` + manual checklist 60-64
+      in `docs/specs/warehouse.md` (visual items need a running app). Both commands
+      pass locally; the visual checklist was not run.

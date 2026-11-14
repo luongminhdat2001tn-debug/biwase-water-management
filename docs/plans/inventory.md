@@ -237,3 +237,23 @@ location image block 216-223; modal footer 240.
 ### Scope Guard
 - No zoom/pan/download/next-image; no change to detail modal fields, table, search, or tabs.
 - Buttons only exist inside the existing `{selectedProduct.productImage && ...}` / `{selectedProduct.locationImage && ...}` blocks.
+
+## Plan: Out-of-stock rows highlighted red (English)
+
+Goal: spec `docs/specs/inventory.md` section "Out-of-stock rows highlighted red"
+(same rule in `docs/specs/warehouse.md`). Display only; reuses the existing
+`ProductRow` component and ternary class strings, no helper or constant.
+Files: `app/inventory/page.tsx`, `app/warehouse/page.tsx` (+ docs).
+
+- [x] **Step 1:** In `ProductRow`, add `const outOfStock = item.quantity === 0`;
+      row class chain becomes
+      `${outOfStock ? 'bg-red-50 border-red-100 hover:bg-red-100' : nested ? <blue> : <plain>}`
+      and the `Số lượng` cell uses `font-bold text-red-600` when out of stock.
+- [x] **Step 2:** Category parent row: `group.total === 0` ->
+      `bg-red-50 hover:bg-red-100`, `border-l-red-500`, total `font-bold text-red-600`;
+      red comes before the open blue classes in the same ternary chain.
+- [x] **Step 3:** Keep the nested blue left border, `Xem` button, search, tabs, and
+      detail modal untouched.
+- [x] **Step 4:** Verify: `npm run build` + manual checklist 28-31 in
+      `docs/specs/inventory.md` (56-59 in the warehouse spec). `npm run build` passes
+      locally; the visual checklist needs a running app, so 28-31 were not run.
