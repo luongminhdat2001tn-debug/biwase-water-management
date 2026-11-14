@@ -102,7 +102,7 @@ export default function DashboardPage() {
           <div className="shrink-0 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl md:text-3xl font-bold text-gray-800">
-                {greeting}, {firstName}!
+                {greeting}, {displayName}!
               </h1>
               <p className="text-gray-500 text-sm md:text-base">Đây là thông tin nhân viên của bạn.</p>
             </div>
