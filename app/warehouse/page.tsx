@@ -114,7 +114,7 @@ export default function WarehousePage() {
     if (!String(formData.name || '').trim()) errors.name = 'Vui lòng nhập tên hàng'
     if (hasCategory && !String(formData.categoryName || '').trim()) errors.categoryName = 'Vui lòng nhập danh mục'
     if (!String(formData.unit || '').trim()) errors.unit = 'Vui lòng nhập đơn vị tính'
-    if (!(Number(formData.quantity) > 0)) errors.quantity = 'Vui lòng nhập số lượng lớn hơn 0'
+    if (isAdmin && !editingProduct && !(Number(formData.quantity) > 0)) errors.quantity = 'Vui lòng nhập số lượng lớn hơn 0'
     if (!weightUnknown) {
       if (formData.weight === '' || formData.weight === null || formData.weight === undefined || Number(formData.weight) <= 0) errors.weight = 'Vui lòng nhập khối lượng lớn hơn 0'
       if (!String(formData.weightUnit || '').trim()) errors.weightUnit = 'Vui lòng nhập đơn vị khối lượng'
@@ -540,7 +540,7 @@ export default function WarehousePage() {
       productCode: addMoreProduct.code,
       productName: addMoreProduct.name,
       userName: user?.name || user?.username || '',
-      action: 'Nhập liệu',
+      action: 'Nhập kho',
       quantity: qty,
       details: `Nhập kho ${qty} ${addMoreProduct.unit} (tồn trước: ${addMoreProduct.quantity}, tồn sau: ${newQty})`,
     })
@@ -744,7 +744,7 @@ export default function WarehousePage() {
     // Thêm sản phẩm mới
     const created = await createProduct({
       ...formData,
-      quantity: Number(formData.quantity),
+      quantity: 0,
       productImage: productImageUrl,
       locationImage: locationImageUrl,
       warehouseId: selectedWarehouse,
@@ -761,7 +761,7 @@ export default function WarehousePage() {
       userName: user?.name || user?.username || '',
       action: 'Nhập liệu',
       quantity: Number(formData.quantity),
-      details: `Nhập ${Number(formData.quantity)} ${formData.unit}`,
+      details: `Nhập liệu: ${Number(formData.quantity)} ${formData.unit}`,
     })
     setIsSaving(false)
     setIsModalOpen(false)
@@ -1070,20 +1070,6 @@ export default function WarehousePage() {
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Số lượng *</label>
-                    <Input
-                      type="text"
-                      inputMode="decimal"
-                      value={formData.quantity}
-                      onChange={(e) => { setFormData({ ...formData, quantity: sanitizeQuantity(e.target.value) }); clearFieldError('quantity') }}
-                      className={`border-2 ${formErrors.quantity ? 'border-red-500 bg-red-50 focus:ring-red-400' : ''}`}
-                    />
-                    {formErrors.quantity && (
-                      <p className="text-red-600 text-xs mt-1 font-medium">⚠️ {formErrors.quantity}</p>
-                    )}
-                  </div>
-
                   {/* Khối lượng + Đơn vị - 2 ô cạnh nhau */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
@@ -1101,7 +1087,7 @@ export default function WarehousePage() {
                         onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); setFormData({ ...formData, weight: v ? parseFloat(v) : '' as any }); clearFieldError('weight') }}
                         disabled={weightUnknown}
                         className={`border-2 flex-1 ${formErrors.weight ? 'border-red-500 bg-red-50 focus:ring-red-400' : ''} ${weightUnknown ? 'bg-gray-100 cursor-not-allowed' : ''}`}
-                        placeholder="Nhập số lượng"
+                        placeholder="Nhập khối lượng"
                       />
                       <Input
                         type="text"

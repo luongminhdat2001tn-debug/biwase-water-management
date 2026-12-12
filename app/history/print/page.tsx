@@ -1,16 +1,24 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import PreviewPrintFile, { type RowData } from '../preview-print-file'
+import TotalWarehousesPreviewPrintFile from '../total-warehouses-form/preview-print-file'
+import LabWarehousePreviewPrintFile from '../lab-warehouse-form/preview-print-file'
+import { RowData } from '../models/row-data'
 
 // Trang in phiếu xuất kho (mở ở tab mới từ trang history)
-// Dữ liệu được truyền qua sessionStorage key 'phieu-xuat-kho'
+// Dữ liệu được truyền qua sessionStorage key 'release-form'
 export default function HistoryPrintPage() {
   const [rows, setRows] = useState<RowData[] | null>(null)
+  const [releaseType, setReleaseType] = useState('total')
+  
+  useEffect(() => {
+    setReleaseType(sessionStorage.getItem('release-type') ?? 'total')
+    // ...existing rows loading...
+  }, [])
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem('phieu-xuat-kho')
+      const raw = sessionStorage.getItem('release-form')
       if (!raw) { setRows([]); return }
       const parsed = JSON.parse(raw)
       setRows(Array.isArray(parsed) ? parsed : [])
@@ -31,5 +39,5 @@ export default function HistoryPrintPage() {
     )
   }
 
-  return <PreviewPrintFile rows={rows} />
+  return releaseType === 'lab' ? <LabWarehousePreviewPrintFile rows={rows} /> : <TotalWarehousesPreviewPrintFile rows={rows} />
 }

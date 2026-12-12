@@ -29,7 +29,7 @@ History page (`app/history/page.tsx`) shows `history_log` entries (newest first)
   - `code` = `entry.productCode`, `name` = `entry.productName`, `qty` = `entry.quantity`, `note` (`NỘI DUNG`) = `entry.details`.
   - `unit` (`ĐVT`) = looked up from `products` table via `getAllProducts()` (`Product.unit`), keyed `${warehouse}|${code}` (warehouse display name from the history row) because the same `code` may now exist in multiple warehouses with different units. Fallback `"—"` when not found. (User phrasing: "map the quantity field of the product" interpreted as the product's unit field.)
 - Header of voucher: unchanged template — `Số: 080`, recipient blank `...`, address `Nhà máy`, date = today (`currentDate` logic already in preview file).
-- Open behavior: click -> `sessionStorage.setItem('phieu-xuat-kho', JSON.stringify(rows))` -> `window.open('/history/print', '_blank')` for immediate printing. New route `app/history/print/page.tsx` reads from `sessionStorage` and renders refactored `<PreviewPrintFile rows={...} />` (empty-state message if opened directly).
+- Open behavior: click -> `sessionStorage.setItem('release-form', JSON.stringify(rows))` -> `window.open('/history/print', '_blank')` for immediate printing. New route `app/history/print/page.tsx` reads from `sessionStorage` and renders refactored `<PreviewPrintFile rows={...} />` (empty-state message if opened directly).
 - Refactor `app/history/preview-print-file.tsx`: accept `props { rows: RowData[] }` instead of internal mock `originalData`; remove demo-only `Tạo 1.000 dòng` / `Khôi phục mẫu` generator; keep zoom + `In phiếu (window.print())` + A4 `@page` CSS. Export `RowData` type.
 - No schema change, no change to `lib/constants.ts`; DB reads go through `lib/db.ts` (`getHistoryLog` + `getAllProducts` for unit lookup). Vietnamese UI labels unchanged.
 
@@ -41,6 +41,12 @@ History page (`app/history/page.tsx`) shows `history_log` entries (newest first)
   - Long voucher (multiple pages) -> signatures stay together as one unbroken block (`break-inside: avoid` kept) right after the table on the last page. True bottom-fill of the last fragment is not reachable with pure CSS fragmentation, so this is the closest correct behavior without repeating footers.
 - Side fix: the preview zoom wrapper's `transform: scale(...)` is reset in print (`transform: none !important`) so a non-100% zoom never shrinks content or adds blank pages to the PDF.
 - No data, mapping, route, or DB changes.
+
+## Feature: Print Template Chooser Dialog ("Xuất Phiếu Kho")
+- Clicking `Xuất Phiếu Kho` no longer prints immediately: it opens a dialog (`components/ui/dialog.tsx`, Radix already installed) titled "Chọn mẫu phiếu kho" showing the current filtered row count.
+- Option 1 — **Toàn Bộ Kho**: runs the existing `handlePrintPhieu` unchanged (`filteredHistory` -> `sessionStorage['release-form']` -> `/history/print` new tab), then closes the dialog.
+- Option 2 — **Kho Phòng Thí Nghiệm**: separate voucher form to be built later; button is `disabled` and labeled "(Sắp có)".
+- No changes to row mapping, `app/history/print/page.tsx`, `lib/db.ts`, or `lib/constants.ts`.
 
 ## Files
 - Modify: `app/history/page.tsx` (filter state, options memo, `<select>` UI, two-layer filter; plus print button + unit lookup + `handlePrintPhieu`).

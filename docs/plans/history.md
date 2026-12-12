@@ -54,10 +54,10 @@
 
 **Interfaces:**
 - Consumes: `filteredHistory` (existing), `getAllProducts` from `@/lib/db` for `unit` lookup; `RowData` from `preview-print-file.tsx`.
-- Produces: `sessionStorage['phieu-xuat-kho']` JSON consumed by `/history/print`; no new DB writes.
+- Produces: `sessionStorage['release-form']` JSON consumed by `/history/print`; no new DB writes.
 
 - [ ] Step 1: In `preview-print-file.tsx`, export `RowData` interface; change component signature to `({ rows }: { rows: RowData[] })`; delete `originalData`, `generate1000Rows`, `resetOriginalData` + their two toolbar buttons; keep `currentDate`, zoom, `window.print()`, toast (only if still used), A4 `@page` CSS unchanged.
-- [ ] Step 2: Create `app/history/print/page.tsx` as `'use client'` page: `useState<RowData[] | null>(null)`, `useEffect` reads `sessionStorage.getItem('phieu-xuat-kho')`, `JSON.parse`, renders `<PreviewPrintFile rows={...} />` or empty-state message when null/empty.
+- [ ] Step 2: Create `app/history/print/page.tsx` as `'use client'` page: `useState<RowData[] | null>(null)`, `useEffect` reads `sessionStorage.getItem('release-form')`, `JSON.parse`, renders `<PreviewPrintFile rows={...} />` or empty-state message when null/empty.
 - [ ] Step 3: In `app/history/page.tsx`, import `Printer` icon, `getAllProducts`, and `RowData` type; add `unitMap: Record<string, string>` state loaded once alongside `getHistoryLog()` (map `code -> unit`); add `handlePrintPhieu` mapping `filteredHistory` to `RowData[]` (`wh: 'TEST'`, `unit: unitMap[code] || 'â€”'`, `note: details`), writing to `sessionStorage` then `window.open('/history/print', '_blank')`.
 - [ ] Step 4: Replace the lone Excel `<Button>` in `CardHeader` with `<div className="flex gap-2">` containing orange `Xuáº¥t Phiáº¿u Kho` (left, `onClick={handlePrintPhieu}`) + green `Xuáº¥t Excel` (right, unchanged handler). Keep `filteredHistory.length > 0` guard for the group. Vietnamese labels/comments.
 - [ ] Step 5: Self-review diff (no `supabase.from()` in pages, no TS error introduction); run `npm run build`. Expected: builds clean.
@@ -102,9 +102,21 @@
 
 ### Task 4: Unit map keyed by warehouse + code
 
-Spec: `docs/specs/history.md` (ÐVT row mapping). Needed because "Mã hàng" is now unique only
+Spec: `docs/specs/history.md` (ï¿½VT row mapping). Needed because "Mï¿½ hï¿½ng" is now unique only
 within a warehouse (`docs/specs/warehouse.md`).
 
 - [ ] Step 1: In `app/history/page.tsx`, key `unitMap` by `` `${WAREHOUSE_NAMES[wid]}|${code.trim().toLowerCase()}` `` instead of code alone.
 - [ ] Step 2: Row mapping uses `` unitMap[`${entry.warehouse}|${(entry.productCode || '').trim().toLowerCase()}`] ``.
-- [ ] Step 3: `npm run build`; print rows sharing a code across warehouses and confirm each shows its own ÐVT.
+- [ ] Step 3: `npm run build`; print rows sharing a code across warehouses and confirm each shows its own ï¿½VT.
+
+---
+
+### Task 5: Print template chooser dialog for `Xu?t Phi?u Kho`n
+**Files:**
+- Modify: `app/history/page.tsx` (dialog import, `printDialogOpen` state, button onClick, dialog markup)
+- Reference: `docs/specs/history.md` (Feature: Print Template Chooser Dialog)
+
+- [x] Step 1: Import `Dialog`/`DialogContent`/`DialogHeader`/`DialogTitle`/`DialogDescription` from `@/components/ui/dialog`.
+- [x] Step 2: Add `printDialogOpen` state; button opens the dialog instead of calling `handlePrintPhieu`.
+- [x] Step 3: Dialog option `Toï¿½n B? Kho` closes the dialog and calls `handlePrintPhieu` (unchanged); option `Kho Phï¿½ng Thï¿½ Nghi?m (S?p cï¿½)` is `disabled`.
+- [x] Step 4: Run `npm run build`; manually verify option 1 opens `/history/print` and option 2 cannot be clicked.

@@ -4,15 +4,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sidebar } from '@/components/sidebar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { History, Calendar, Search, X, FileSpreadsheet, Printer } from 'lucide-react'
 import * as XLSX from 'xlsx'
 import { type HistoryEntry, getAccessibleWarehouseIds } from '@/lib/constants'
 import { getHistoryLog, getAllProducts } from '@/lib/db'
-import type { RowData } from './preview-print-file'
+import type { RowData } from './total-warehouses-form/preview-print-file'
 
 // Danh sách các chức năng để lọc
-const ACTION_OPTIONS = ['Tất cả', 'Nhập liệu', 'Xuất kho', 'Tồn kho']
+const ACTION_OPTIONS = ['Tất cả', 'Nhập liệu', 'Nhập kho', 'Xuất kho', 'Tồn kho']
 
 // Map ID kho -> tên hiển thị dài, phải khớp từng ký tự với giá trị
 // lưu trong history_log.warehouse (do trang warehouse/inventory ghi)
@@ -43,6 +44,8 @@ export default function HistoryPage() {
   const [filterName, setFilterName] = useState('')
   const [filterWarehouse, setFilterWarehouse] = useState('')
   const [filterAction, setFilterAction] = useState('Tất cả')
+  // Popup chọn mẫu phiếu khi bấm "Xuất Phiếu Kho"
+  const [printDialogOpen, setPrintDialogOpen] = useState(false)
 
   useEffect(() => {
     const userData = localStorage.getItem('user')
@@ -193,7 +196,7 @@ export default function HistoryPage() {
 
   // Mở phiếu xuất kho ở tab mới (dữ liệu = filteredHistory hiện tại)
   // MÃ KHO tra từ WAREHOUSE_CODES theo tên kho, ĐVT tra từ products, NỘI DUNG = details
-  const handlePrintPhieu = () => {
+  const handlePrintPhieu = (type: string) => {
     const rows: RowData[] = filteredHistory.map((entry, index) => ({
       id: index,
       wh: WAREHOUSE_CODES[entry.warehouse] ?? entry.warehouse,
@@ -203,7 +206,8 @@ export default function HistoryPage() {
       qty: entry.quantity,
       note: entry.details || `${entry.action} ${entry.quantity} sản phẩm`,
     }))
-    sessionStorage.setItem('phieu-xuat-kho', JSON.stringify(rows))
+    sessionStorage.setItem('release-form', JSON.stringify(rows))
+    sessionStorage.setItem('release-type', type)
     window.open('/history/print', '_blank')
   }
 
@@ -268,7 +272,7 @@ export default function HistoryPage() {
                       placeholder="Nhập tên sản phẩm..."
                       className="border-2 w-48"
                     />
-                  </div>                
+                  </div>
                   <div className="flex items-center gap-2">
                     <label className="text-sm text-gray-600 whitespace-nowrap">Kho Lưu:</label>
                     <select
@@ -289,7 +293,7 @@ export default function HistoryPage() {
                         </>
                       )}
                     </select>
-                  </div>                    
+                  </div>
                   <div className="flex items-center gap-2">
                     <label className="text-sm text-gray-600 whitespace-nowrap">Chức năng:</label>
                     <select
@@ -322,7 +326,7 @@ export default function HistoryPage() {
                 </CardTitle>
                 {filteredHistory.length > 0 && (
                   <div className="flex gap-2">
-                    <Button onClick={handlePrintPhieu} className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white cursor-pointer">
+                    <Button onClick={() => setPrintDialogOpen(true)} className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white cursor-pointer">
                       <Printer className="w-4 h-4" /> Xuất Phiếu Kho
                     </Button>
                     <Button onClick={handleExportExcel} className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white cursor-pointer">
@@ -379,6 +383,32 @@ export default function HistoryPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Popup chọn mẫu phiếu: Toàn Bộ Kho (form hiện tại) / Kho Phòng Thí Nghiệm (form mới, chưa có) */}
+          <Dialog open={printDialogOpen} onOpenChange={setPrintDialogOpen}>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Chọn mẫu phiếu kho</DialogTitle>
+                <DialogDescription>
+                  Chọn loại phiếu cần xuất cho {filteredHistory.length} bản ghi đang lọc.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-2">
+                <Button
+                  onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('total') }}
+                  className="justify-start bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
+                >
+                  Toàn Bộ Kho
+                </Button>
+                <Button
+                  onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('lab') }}
+                  className="justify-start bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
+                >
+                  Kho Phòng Thí Nghiệm
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
     </div>

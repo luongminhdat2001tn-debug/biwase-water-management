@@ -79,7 +79,7 @@ export interface HistoryEntry {
   productCode: string
   productName: string
   userName: string
-  action: string            // 'Nhập liệu' | 'Xuất kho' | 'Tồn kho'
+  action: string            // 'Nhập liệu'  | 'Nhập kho' | 'Xuất kho' | 'Tồn kho'
   quantity: number
   details: string           // Chi tiết thao tác
 }
