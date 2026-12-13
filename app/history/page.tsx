@@ -116,7 +116,9 @@ export default function HistoryPage() {
     d.setHours(0, 0, 0, 0)
     return d
   }
-  const filteredHistory = historyLog.filter((entry) => {
+  // skipWarehouseDropdown: phiếu Kho Phòng Thí Nghiệm luôn lấy dữ liệu kho PTN,
+  // không phụ thuộc lựa chọn dropdown "Kho Lưu" (vẫn giữ các bộ lọc khác + phân quyền)
+  const matchesFilters = (entry: HistoryEntry, skipWarehouseDropdown = false) => {
     // Lọc theo khoảng ngày (so sánh theo ngày local, bao gồm cả biên)
     if (dateFrom || dateTo) {
       const entryDate = parseEntryDate(entry.date)
@@ -141,13 +143,18 @@ export default function HistoryPage() {
 
     // Lọc theo kho: lớp 1 ẩn cứng kho không có quyền, lớp 2 theo dropdown (khớp chính xác)
     if (!hasAllWarehouses && !accessibleNames.has(entry.warehouse)) return false
-    if (filterWarehouse && filterWarehouse !== 'Tất cả' && entry.warehouse !== filterWarehouse) return false
+    if (!skipWarehouseDropdown && filterWarehouse && filterWarehouse !== 'Tất cả' && entry.warehouse !== filterWarehouse) return false
 
     // Lọc theo chức năng
     if (filterAction !== 'Tất cả' && entry.action !== filterAction) return false
 
     return true
-  })
+  }
+  const filteredHistory = historyLog.filter((entry) => matchesFilters(entry))
+  // Phiếu PTN: cùng bộ lọc nhưng bỏ dropdown "Kho Lưu", chỉ giữ dòng của kho PTN
+  const labHistory = historyLog.filter(
+    (entry) => matchesFilters(entry, true) && entry.warehouse === WAREHOUSE_NAMES['kho-phong-thi-nghiem'],
+  )
 
   const hasFilter = dateFrom || dateTo || filterCode || filterName || filterWarehouse !== defaultWarehouseFilter || filterAction !== 'Tất cả'
 
@@ -194,10 +201,10 @@ export default function HistoryPage() {
     XLSX.writeFile(wb, fileName)
   }
 
-  // Mở phiếu xuất kho ở tab mới (dữ liệu = filteredHistory hiện tại)
+  // Mở phiếu xuất kho ở tab mới (mặc định dữ liệu = filteredHistory hiện tại)
   // MÃ KHO tra từ WAREHOUSE_CODES theo tên kho, ĐVT tra từ products, NỘI DUNG = details
-  const handlePrintPhieu = (type: string) => {
-    const rows: RowData[] = filteredHistory.map((entry, index) => ({
+  const handlePrintPhieu = (type: string, data: HistoryEntry[] = filteredHistory) => {
+    const rows: RowData[] = data.map((entry, index) => ({
       id: index,
       wh: WAREHOUSE_CODES[entry.warehouse] ?? entry.warehouse,
       code: entry.productCode,
@@ -395,13 +402,14 @@ export default function HistoryPage() {
               </DialogHeader>
               <div className="grid gap-2">
                 <Button
-                  onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('total') }}
+                  onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('tat-ca') }}
                   className="justify-start bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
                 >
                   Toàn Bộ Kho
                 </Button>
                 <Button
-                  onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('lab') }}
+                  onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('lab', labHistory) }}
+                  disabled={labHistory.length === 0}
                   className="justify-start bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
                 >
                   Kho Phòng Thí Nghiệm

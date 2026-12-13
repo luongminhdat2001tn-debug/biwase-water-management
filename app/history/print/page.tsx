@@ -9,10 +9,10 @@ import { RowData } from '../models/row-data'
 // Dữ liệu được truyền qua sessionStorage key 'release-form'
 export default function HistoryPrintPage() {
   const [rows, setRows] = useState<RowData[] | null>(null)
-  const [releaseType, setReleaseType] = useState('total')
+  const [releaseType, setReleaseType] = useState('tat-ca')
   
   useEffect(() => {
-    setReleaseType(sessionStorage.getItem('release-type') ?? 'total')
+    setReleaseType(sessionStorage.getItem('release-type') ?? 'tat-ca')
     // ...existing rows loading...
   }, [])
 

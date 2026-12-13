@@ -120,3 +120,16 @@ within a warehouse (`docs/specs/warehouse.md`).
 - [x] Step 2: Add `printDialogOpen` state; button opens the dialog instead of calling `handlePrintPhieu`.
 - [x] Step 3: Dialog option `To�n B? Kho` closes the dialog and calls `handlePrintPhieu` (unchanged); option `Kho Ph�ng Th� Nghi?m (S?p c�)` is `disabled`.
 - [x] Step 4: Run `npm run build`; manually verify option 1 opens `/history/print` and option 2 cannot be clicked.
+
+---
+
+### Task 6: Kho Phòng Thí Nghiệm print data scope
+**Files:**
+- Modify: `app/history/page.tsx` (`matchesFilters`, `labHistory`, `handlePrintPhieu`, dialog button)
+- Reference: `docs/specs/history.md` (Feature: Print Template Chooser Dialog)
+
+- [x] Step 1: Extract the `filteredHistory` predicate into `matchesFilters(entry, skipWarehouseDropdown = false)`; only the dropdown equality check is gated by the flag (permission hard-hide always runs).
+- [x] Step 2: Add `labHistory = historyLog.filter((e) => matchesFilters(e, true) && e.warehouse === WAREHOUSE_NAMES['kho-phong-thi-nghiem'])`.
+- [x] Step 3: `handlePrintPhieu(type, data: HistoryEntry[] = filteredHistory)` maps the given rows; "Toàn Bộ Kho" call unchanged.
+- [x] Step 4: Lab button calls `handlePrintPhieu('lab', labHistory)` (matches the `print/page.tsx` template switch) and is `disabled` when `labHistory.length === 0`.
+- [x] Step 5: `npm run build`; manual: with date/action filters + a different "Kho Lưu", the lab voucher contains only PTN rows matching those filters; account without PTN permission -> button disabled; total voucher unchanged.
