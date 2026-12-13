@@ -46,7 +46,9 @@ History page (`app/history/page.tsx`) shows `history_log` entries (newest first)
 - Clicking `Xuất Phiếu Kho` no longer prints immediately: it opens a dialog (`components/ui/dialog.tsx`, Radix already installed) titled "Chọn mẫu phiếu kho" showing the current filtered row count.
 - Option 1 — **Toàn Bộ Kho**: runs the existing `handlePrintPhieu` unchanged (`filteredHistory` -> `sessionStorage['release-form']` -> `/history/print` new tab), then closes the dialog.
 - Option 2 — **Kho Phòng Thí Nghiệm**: renders `app/history/lab-warehouse-form/preview-print-file.tsx` (single-warehouse voucher, no MÃ KHO column). Data = the date / Mã SP / Tên SP / Chức năng filters applied to `history_log` **ignoring the "Kho Lưu" dropdown**, then restricted to `entry.warehouse === 'Kho Phòng Thí Nghiệm'`; the permission hard-hide still applies, so an account without `kho-phong-thi-nghiem` gets zero rows and the button is `disabled`. `sessionStorage['release-type'] = 'lab'`, matching the template switch in `app/history/print/page.tsx`. "Toàn Bộ Kho" keeps passing `'tat-ca'`.
-- No changes to row mapping, `app/history/print/page.tsx`, `lib/db.ts`, or `lib/constants.ts`.
+- Button visibility: the `Xuất Phiếu Kho` button (and the dialog) stays available when `filteredHistory` is empty but `labHistory` is not. In that case "Toàn Bộ Kho" is `disabled` (no rows) and `Xuất Excel` is hidden (it exports `filteredHistory`).
+- `handlePrintPhieu(type, data = filteredHistory)` maps the rows passed by the caller; the dialog description is generic (no per-option count). Any type other than `'lab'` falls back to the total template.
+- No changes to `lib/db.ts` or `lib/constants.ts`.
 
 ## Files
 - Modify: `app/history/page.tsx` (filter state, options memo, `<select>` UI, two-layer filter; plus print button + unit lookup + `handlePrintPhieu`).

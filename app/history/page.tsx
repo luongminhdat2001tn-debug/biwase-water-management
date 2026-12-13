@@ -331,14 +331,16 @@ export default function HistoryPage() {
                 <CardTitle className="flex items-center gap-2 text-orange-600">
                   <History className="w-5 h-5" /> Lịch Sử Hoạt Động ({filteredHistory.length} bản ghi)
                 </CardTitle>
-                {filteredHistory.length > 0 && (
+                {(filteredHistory.length > 0 || labHistory.length > 0) && (
                   <div className="flex gap-2">
                     <Button onClick={() => setPrintDialogOpen(true)} className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white cursor-pointer">
                       <Printer className="w-4 h-4" /> Xuất Phiếu Kho
                     </Button>
-                    <Button onClick={handleExportExcel} className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white cursor-pointer">
-                      <FileSpreadsheet className="w-4 h-4" /> Xuất Excel
-                    </Button>
+                    {filteredHistory.length > 0 && (
+                      <Button onClick={handleExportExcel} className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white cursor-pointer">
+                        <FileSpreadsheet className="w-4 h-4" /> Xuất Excel
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -397,12 +399,13 @@ export default function HistoryPage() {
               <DialogHeader>
                 <DialogTitle>Chọn mẫu phiếu kho</DialogTitle>
                 <DialogDescription>
-                  Chọn loại phiếu cần xuất cho {filteredHistory.length} bản ghi đang lọc.
+                  Chọn loại phiếu cần xuất từ dữ liệu lịch sử đang lọc.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-2">
                 <Button
                   onClick={() => { setPrintDialogOpen(false); handlePrintPhieu('tat-ca') }}
+                  disabled={filteredHistory.length === 0}
                   className="justify-start bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
                 >
                   Toàn Bộ Kho

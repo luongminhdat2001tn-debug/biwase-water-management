@@ -133,3 +133,4 @@ within a warehouse (`docs/specs/warehouse.md`).
 - [x] Step 3: `handlePrintPhieu(type, data: HistoryEntry[] = filteredHistory)` maps the given rows; "Toàn Bộ Kho" call unchanged.
 - [x] Step 4: Lab button calls `handlePrintPhieu('lab', labHistory)` (matches the `print/page.tsx` template switch) and is `disabled` when `labHistory.length === 0`.
 - [x] Step 5: `npm run build`; manual: with date/action filters + a different "Kho Lưu", the lab voucher contains only PTN rows matching those filters; account without PTN permission -> button disabled; total voucher unchanged.
+- [x] Step 6: Show the `Xuất Phiếu Kho` group when `filteredHistory.length > 0 || labHistory.length > 0`; disable "Toàn Bộ Kho" when `filteredHistory` is empty and hide `Xuất Excel`; make the dialog description generic.
